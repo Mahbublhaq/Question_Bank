@@ -1,0 +1,19 @@
+<div id="sym-toolbar" class="symbar">
+  <div class="symbar-head">
+    <strong>✚ চিহ্ন ও সূত্র</strong>
+    <select id="sym-cat" aria-label="বিভাগ"></select>
+    <button type="button" id="sym-math-editor" class="small">∑ সূত্র সম্পাদক</button>
+    <button type="button" id="sym-chem" class="small" title="লেখা সিলেক্ট করে চাপুন">H₂O ফরম্যাট</button>
+  </div>
+  <div id="sym-buttons" class="symbar-btns"></div>
+  <div class="muted" id="sym-hint">যে ঘরে লিখবেন সেখানে ক্লিক করুন, তারপর বোতাম চাপুন।</div>
+</div>
+<div id="mf-overlay">
+  <div id="mf-box">
+    <h3 style="margin-top:0">∑ সূত্র সম্পাদক</h3>
+    <p class="muted">নিচের ঘরে সূত্র লিখুন (ফোনে কীবোর্ডের ⌨ বোতাম চাপলে ভগ্নাংশ, বর্গমূল, যোগজ ইত্যাদি পাবেন)।</p>
+    <math-field id="mf-field"></math-field>
+    <div class="actions"><button type="button" id="mf-insert" class="green">প্রশ্নে যোগ করুন</button>
+      <button type="button" id="mf-cancel" class="light btn">বাতিল</button></div>
+  </div>
+</div>

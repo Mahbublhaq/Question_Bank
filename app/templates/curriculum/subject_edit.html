@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ subject.label }}{% if subject.version %} <span class="muted">(সংস্করণ {{ subject.version }})</span>{% endif %}</h2>
+  <form method="post" action="{{ url_for('curriculum.subject_rename', subject_id=subject.id) }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="name" value="{{ subject.name }}" style="flex:2;min-width:180px" aria-label="বিষয়ের নাম">
+    <input name="group_name" value="{{ subject.group_name }}" placeholder="গ্রুপ" style="flex:1;min-width:120px" aria-label="গ্রুপ">
+    <button class="small">নাম বদলান</button>
+  </form>
+  <p><a href="{{ url_for('curriculum.index') }}">← Curriculum-এ ফিরুন</a></p>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">অধ্যায় যোগ</h3>
+  <form method="post" action="{{ url_for('curriculum.chapter_add', subject_id=subject.id) }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="number" placeholder="নম্বর" inputmode="numeric" style="width:90px" aria-label="অধ্যায় নম্বর">
+    <input name="name" placeholder="অধ্যায়ের নাম" style="flex:1;min-width:200px" required aria-label="অধ্যায়ের নাম">
+    <button>+ যোগ</button>
+  </form>
+</div>
+{% for c in subject.chapters %}
+<div class="card">
+  <form method="post" action="{{ url_for('curriculum.chapter_edit', chapter_id=c.id) }}" class="actions" style="margin-top:0">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="number" value="{{ c.number }}" style="width:80px" inputmode="numeric" aria-label="নম্বর">
+    <input name="name" value="{{ c.name }}" style="flex:1;min-width:200px" aria-label="অধ্যায়ের নাম">
+    <button class="small">সংরক্ষণ</button>
+  </form>
+  <form method="post" action="{{ url_for('curriculum.chapter_delete', chapter_id=c.id) }}" onsubmit="return confirm('অধ্যায় ও এর সব Topic মুছবেন?')" style="margin:0 0 8px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="small red">অধ্যায় মুছুন</button></form>
+  {% for t in c.topics %}
+  <form class="inline" method="post" action="{{ url_for('curriculum.topic_delete', topic_id=t.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <span class="badge">{{ t.name }}</span> <button class="small red" title="Topic মুছুন" style="padding:2px 8px;min-height:26px">×</button>
+  </form>
+  {% endfor %}
+  <form method="post" action="{{ url_for('curriculum.topic_add', chapter_id=c.id) }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="name" placeholder="নতুন Topic" style="flex:1;min-width:180px" aria-label="Topic">
+    <button class="small">+ Topic</button>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

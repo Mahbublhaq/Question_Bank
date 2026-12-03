@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>প্রশ্ন #{{ q.id }} — পরিবর্তনের ইতিহাস</h2>
+  <div class="table-wrap"><table class="stack">
+    <tr><th>Version</th><th>ধরন</th><th>কে</th><th>কখন</th><th>তখনকার প্রশ্ন</th></tr>
+    {% for v, d in rows %}
+    <tr><td data-label="Version">{{ v.version_no }}</td><td data-label="ধরন">{{ v.change_type }}</td><td data-label="কে">{{ v.changed_by_name }}</td>
+        <td data-label="কখন">{{ v.created_at.strftime('%Y-%m-%d %H:%M') if v.created_at }}</td>
+        <td data-label="প্রশ্ন" style="white-space:pre-wrap">{{ d.content[:200] }} ({{ '%g'|format(d.marks) }} নম্বর)</td></tr>
+    {% endfor %}
+  </table></div>
+  <p><a href="{{ url_for('questions.view', qid=q.id) }}">← প্রশ্নে ফিরুন</a></p>
+</div>
+{% endblock %}

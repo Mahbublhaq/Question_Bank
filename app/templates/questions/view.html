@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block head %}{% include "_katex.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>প্রশ্ন #{{ q.id }}</h2>
+  <p>{{ q.subject.label }}{% if q.chapter %} › {{ q.chapter.name }}{% endif %}{% if q.topic %} › {{ q.topic.name }}{% endif %}</p>
+  <p>{{ qtypes[q.qtype] }} · {{ difficulties[q.difficulty] }} · {{ '%g'|format(q.marks) }} নম্বর</p>
+  <p>তৈরি করেছেন: <strong>{{ q.teacher_name }}</strong> ({{ q.teacher_code }}) · {{ q.created_at.strftime('%Y-%m-%d') if q.created_at }}</p>
+  <h3>প্রশ্ন</h3><div class="math-render" style="white-space:pre-wrap">{{ q.content }}</div>
+  {% if q.options %}<h3>অপশন</h3>
+  <ul style="list-style:none;padding:0">{% for o in q.options %}<li class="math-render">{{ o.label }}. {{ o.text }}{% if o.is_correct %} <span class="ok">✓</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  {% if q.answer %}<h3>উত্তর</h3><div class="math-render" style="white-space:pre-wrap">{{ q.answer }}</div>{% endif %}
+  {% if q.explanation %}<h3>ব্যাখ্যা</h3><div class="math-render" style="white-space:pre-wrap">{{ q.explanation }}</div>{% endif %}
+  <p style="margin-top:16px">
+    <a class="btn" href="{{ url_for('questions.history', qid=q.id) }}">পরিবর্তনের ইতিহাস</a>
+    {% if editable %}
+    <a class="btn" href="{{ url_for('questions.edit', qid=q.id) }}">Edit</a>
+    <form class="inline" method="post" action="{{ url_for('questions.delete', qid=q.id) }}" onsubmit="return confirm('প্রশ্নটি মুছবেন?')">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="small">মুছুন</button></form>
+    {% elif q.teacher_id == g.user.id %}<span class="muted">এই প্রশ্ন পরীক্ষার জন্য জমা হয়েছে, তাই বদলানো যাবে না। সংশোধন লাগলে পরীক্ষার পাতা থেকে অনুরোধ পাঠান।</span>
+    {% else %}<span class="muted">শুধু যিনি প্রশ্ন তৈরি করেছেন তিনিই এটি বদলাতে পারবেন।</span>{% endif %}
+  </p>
+</div>
+{% endblock %}

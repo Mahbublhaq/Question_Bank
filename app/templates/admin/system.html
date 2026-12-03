@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card"><h2>ডাটাবেস অবস্থা</h2>
+<div class="table-wrap"><table class="stack"><tr><th>Database</th><th>Status</th><th>Latency</th><th>Used / Limit</th></tr>
+{% for name, d in databases.items() %}<tr><td data-label="Database">{{ name }}</td>
+<td data-label="Status" class="{{ d.status }}">{{ d.status }}{% if d.error %} ({{ d.error }}){% endif %}</td>
+<td data-label="Latency">{{ d.latency_ms if d.latency_ms is not none else '-' }} ms</td>
+<td data-label="Used / Limit">{% if d.used_mb is not none %}{{ d.used_mb }} MB / {{ d.limit_mb }} MB{% else %}-{% endif %}</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

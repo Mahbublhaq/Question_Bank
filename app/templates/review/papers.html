@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📥 শিক্ষকদের পাঠানো প্রশ্নপত্র</h2>
+  <p class="muted">যে শ্রেণিগুলো Admin আপনাকে দিয়েছেন শুধু সেগুলোর প্রশ্নপত্র এখানে আসে।
+    {% if pending %}<strong>{{ pending }}টি নতুন পাঠানো হয়েছে, দেখার অপেক্ষায়।</strong>{% endif %}</p>
+  <div class="tabs" style="margin-top:6px"><a class="btn {{ '' if chosen else 'green' }}" href="{{ url_for('review.papers') }}">সব শ্রেণি</a>
+    {% for c in present %}<a class="btn {{ 'green' if chosen == c else 'light' }}" href="{{ url_for('review.papers', **{'class': c}) }}">শ্রেণি {{ c }}</a> {% endfor %}</div>
+</div>
+{% if not rows %}<div class="card muted">এখনো কোনো শিক্ষক প্রশ্নপত্র পাঠাননি।</div>{% endif %}
+{% for p in rows %}
+<div class="card">
+  <div class="actions" style="justify-content:space-between;margin-top:0">
+    <h3 style="margin:0">শ্রেণি {{ p.exam.class_name }} · {{ p.subject.name }} <span class="muted">— {{ p.exam.name }}</span></h3>
+    <span class="badge b-{{ 'submitted' if p.status == 'sent' else ('selected' if p.status == 'used' else 'returned') }}">{{ paper_status[p.status] }}</span>
+  </div>
+  <p>শিক্ষক: <strong>{{ p.created_by_name }}</strong> · {{ p.items|length }}টি প্রশ্ন · মোট {{ '%g'|format(p.items|sum(attribute='marks')) }} নম্বর</p>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('papers.builder', pid=p.id) }}">👁 দেখুন</a>
+    {% if p.status in ('sent', 'used') %}
+    <form class="inline" method="post" action="{{ url_for('papers.use_paper', pid=p.id) }}"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="green">চূড়ান্ত প্রশ্নপত্রে সব প্রশ্ন নিন</button></form>
+    {% endif %}
+    <a class="btn light" href="{{ url_for('papers.draft_docx', pid=p.id) }}">⬇ Word</a>
+  </div>
+  {% if p.status == 'sent' %}
+  <form method="post" action="{{ url_for('papers.return_paper', pid=p.id) }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input name="comment" placeholder="ফেরত পাঠাতে চাইলে কারণ লিখুন" style="flex:1;min-width:200px" maxlength="1000">
+    <button class="small">↩ শিক্ষকের কাছে ফেরত</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>পরীক্ষা</h2>
+  {% if can(g.user.role, 'exams.manage') %}<p><a class="btn" href="{{ url_for('exams.new') }}">+ নতুন পরীক্ষা</a></p>{% endif %}
+  {% if not rows %}<div class="flash">{% if g.user.role == 'teacher' %}আপনি কোনো পরীক্ষা দেখতে পাচ্ছেন না। হয় Admin আপনাকে এখনো বিষয় দেননি, নয়তো আপনার বিষয়ের শ্রেণির কোনো পরীক্ষা তৈরি হয়নি। Admin বা Operator-কে বলুন।
+    {% elif g.user.role == 'operator' %}আপনার শ্রেণির কোনো পরীক্ষা নেই, অথবা Admin আপনাকে এখনো কোনো শ্রেণি দেননি।{% else %}এখনো কোনো পরীক্ষা তৈরি হয়নি। উপরের "+ নতুন পরীক্ষা" চাপুন।{% endif %}</div>{% endif %}
+</div>
+{% for e, closed_reason, counts in rows %}
+<div class="card">
+  <div class="actions" style="justify-content:space-between;margin-top:0">
+    <h3 style="margin:0">{{ e.name }}</h3>
+    {% if closed_reason %}<span class="badge b-closed">জমা বন্ধ</span>{% else %}<span class="badge b-open">জমা চলছে</span>{% endif %}
+  </div>
+  <p class="muted">শ্রেণি {{ e.class_name }} · {{ mediums[e.medium] }} · সময়সীমা: {{ e.deadline|dhaka if e.deadline else 'নেই' }}
+     {% if closed_reason %}<br>{{ closed_reason }}{% endif %}</p>
+  {% if e.instructions %}<p style="white-space:pre-wrap">{{ e.instructions }}</p>{% endif %}
+  <p>{% for k, label in statuses.items() %}{% if counts.get(k) %}<span class="badge b-{{ k }}">{{ label }}: {{ counts[k] }}</span> {% endif %}{% endfor %}
+     {% if not counts %}<span class="muted">{{ 'আপনি এখনো কোনো প্রশ্ন যোগ করেননি।' if g.user.role == 'teacher' else 'কোনো জমা নেই।' }}</span>{% endif %}</p>
+  <div class="actions">
+    {% if can(g.user.role, 'papers.build') or can(g.user.role, 'papers.draft') %}<a class="btn green" href="{{ url_for('papers.index') }}">📄 প্রশ্নপত্র বানান</a>{% endif %}
+    {% if can(g.user.role, 'questions.create') %}<a class="btn light" href="{{ url_for('submissions.mine', exam_id=e.id) }}">একটি একটি প্রশ্ন জমা দিন</a>{% endif %}
+    {% if can(g.user.role, 'submissions.review') %}<a class="btn" href="{{ url_for('review.exam_view', exam_id=e.id) }}">🔍 যাচাই ও তুলনা</a>{% endif %}
+    {% if can(g.user.role, 'exams.manage') %}
+    <form class="inline" method="post" action="{{ url_for('exams.toggle', exam_id=e.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="small">{{ 'জমা বন্ধ করুন' if e.is_open else 'আবার চালু করুন' }}</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

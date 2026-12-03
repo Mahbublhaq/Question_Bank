@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block head %}<meta name="csrf" content="{{ csrf_token() }}">
+{% include "_editor_assets.html" %}
+<script defer src="{{ url_for('static', filename='js/builder.js') }}"></script>
+<style>
+  .pb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; margin-bottom: 10px; }
+  .pb-top h2 { margin: 0; }
+  .pb-tabs { display: none; gap: 6px; margin-bottom: 10px; } .pb-tabs button { flex: 1; background: #e8eef7; color: var(--navy); }
+  .pb-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+  .pb-grid.one { grid-template-columns: minmax(0, 1fr); }
+  .pane { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(20,48,79,.08); }
+  .pane-bank, .pane-ai { position: sticky; top: 70px; max-height: calc(100vh - 90px); overflow: auto; }
+  .pane h3 { margin: 0 0 4px; }
+  .bq { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 8px 0; cursor: grab; background: #fbfcfe; }
+  .bq:hover { border-color: var(--accent); } .bq-text { margin: 4px 0; white-space: pre-wrap; font-size: 14px; }
+  .ai-name { background: #f1f6ff; border: 1px solid #cfdcf3; border-radius: 10px; padding: 8px 10px; font-weight: 600; margin: 6px 0; }
+  .ai-out { min-height: 120px; max-height: 38vh; overflow: auto; border: 1px dashed #c5ccd6; border-radius: 10px; padding: 8px; white-space: pre-wrap; margin: 8px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } .chips button { background: #eef3fb; color: var(--navy); padding: 4px 10px; min-height: 30px; font-size: 13px; }
+  /* the A4 page (narrow border) */
+  .a4 { width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; background: #fff; color: #000; border: 1.5px solid #222; padding: 11mm 12mm; box-shadow: 0 2px 12px rgba(0,0,0,.18); font-family: "Nirmala UI", "Noto Sans Bengali", serif; font-size: 15px; line-height: 1.6; }
+  .ph { border-bottom: 1px solid #222; padding-bottom: 6px; margin-bottom: 10px; }
+  .ph-school { text-align: center; font-size: 22px; font-weight: 700; } .ph-title { text-align: center; font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .ph-row { display: flex; justify-content: space-between; font-weight: 600; } .ph-inst { margin-top: 6px; white-space: pre-wrap; font-size: 14px; }
+  .a4-empty { border: 2px dashed #b9c4d6; border-radius: 10px; padding: 30px; text-align: center; color: #5d6b80; margin-top: 20px; }
+  .psec { margin-top: 12px; } .psec-h { display: flex; justify-content: space-between; font-size: 16px; border-bottom: 1px solid #999; margin-bottom: 4px; }
+  .pitem { padding: 3px 2px; border-radius: 6px; position: relative; } .pitem:hover { background: #f4f8ff; } .pitem.dragging { opacity: .4; }
+  .pline { display: flex; gap: 6px; } .pq { flex: 1; white-space: pre-wrap; } .num { font-weight: 700; min-width: 2em; } .pmarks { white-space: nowrap; font-size: 13px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 2px 0 2px 2.2em; }
+  .stim { border: 1.5px solid #222; border-radius: 4px; padding: 8px 10px; margin: 4px 0; white-space: pre-wrap; }
+  .pctl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 2px 0 0 2em; font-size: 12px; }
+  .pctl .small { padding: 2px 8px; min-height: 26px; margin: 0; }
+  .drop-hover { outline: 3px dashed var(--accent); outline-offset: 4px; }
+  .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 90; overflow: auto; padding: 4vh 10px; }
+  .ed-box { background: #fff; border-radius: 14px; padding: 16px; max-width: 760px; margin: 0 auto; } .ed-box .symbar { top: 0; }
+  #pb-toast { display: none; position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; z-index: 200; }
+  @media (max-width: 1100px) {
+    .pb-grid { grid-template-columns: 1fr; } .pane { display: none; } .pane-bank, .pane-ai { position: static; max-height: none; }
+    .show-bank .pane-bank, .show-sheet .pane-sheet, .show-ai .pane-ai { display: block; } .pb-tabs { display: flex; }
+    .a4 { padding: 8mm 6mm; }
+  }
+  @media print {
+    body * { visibility: hidden; } .a4, .a4 * { visibility: visible; }
+    .a4 { position: absolute; left: 0; top: 0; width: 100%; border: none; box-shadow: none; padding: 0; } .noprint { display: none !important; }
+    @page { size: A4; margin: 12mm; }
+  }
+</style>{% endblock %}
+{% block content %}
+<div id="builder" class="show-sheet" data-pid="{{ paper.id }}" data-editable="{{ 1 if editable else 0 }}">
+  <div class="pb-top">
+    <div><h2>Question Paper Set</h2><span class="muted">{{ paper.exam.name }} · {{ paper.subject.label }} · {{ 'চূড়ান্ত প্রশ্নপত্র' if paper.is_final else 'আমার খসড়া সেট' }}</span></div>
+    <div class="actions" style="margin:0">
+      <a class="btn green" href="{{ url_for('papers.draft_docx', pid=paper.id) }}">⬇ Download Draft</a>
+      <button type="button" class="btn light" id="pb-print">🖨 প্রিন্ট / PDF</button>
+      {% if paper.is_final %}<a class="btn light" href="{{ url_for('papers.source_docx', pid=paper.id) }}" title="কোন প্রশ্ন কোন শিক্ষকের (গোপনীয়)">🔒 উৎস প্রতিবেদন</a>{% endif %}
+      <a class="btn light" href="{{ url_for('papers.index') }}">← আমার প্রশ্নপত্র</a>
+    </div>
+  </div>
+  {% if is_owner %}
+  <div class="card noprint" style="margin-bottom:10px">
+    <div class="actions" style="margin:0;justify-content:space-between">
+      <span><span class="badge b-{{ 'submitted' if paper.status == 'sent' else ('selected' if paper.status == 'used' else ('returned' if paper.status == 'returned' else 'draft')) }}">{{ paper_status[paper.status] }}</span>
+        {% if editable %}<span class="muted">✓ আপনি যা করছেন নিজে নিজে খসড়া হিসেবে সংরক্ষিত হচ্ছে।</span>{% endif %}</span>
+      {% if editable %}
+      <form method="post" action="{{ url_for('papers.send', pid=paper.id) }}" onsubmit="return confirm('প্রশ্নপত্র কম্পিউটার অপারেটরের কাছে পাঠাবেন? পাঠানোর পর অপারেটর ফেরত না দেওয়া পর্যন্ত বদলানো যাবে না।')" style="margin:0">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="green">📤 কম্পিউটার অপারেটরের কাছে পাঠান</button></form>
+      {% endif %}
+    </div>
+    <p class="muted" style="margin:6px 0 0">{% if operators %}শ্রেণি {{ paper.exam.class_name }}-এর অপারেটর: <strong>{{ operators|map(attribute='full_name')|join(', ') }}</strong>{% else %}⚠ শ্রেণি {{ paper.exam.class_name }}-এর জন্য এখনো কোনো অপারেটর ঠিক করা নেই। Admin-কে জানান, নইলে পাঠানো যাবে না।{% endif %}</p>
+    {% for n in paper.notes if n.kind == 'return' %}{% if loop.last %}<div class="flash" style="margin-top:8px">↩ অপারেটর {{ n.author_name }} ফেরত দিয়েছেন: {{ n.body }}</div>{% endif %}{% endfor %}
+  </div>
+  {% elif reviewing %}
+  <div class="card noprint" style="margin-bottom:10px">
+    <div class="actions" style="margin:0"><span class="badge">{{ paper_status[paper.status] }}</span> <span>শিক্ষক: <strong>{{ paper.created_by_name }}</strong> (আপনি শুধু দেখছেন, বদলাতে পারবেন না)</span>
+      {% if can_use and paper.status in ('sent', 'used') %}
+      <form method="post" action="{{ url_for('papers.use_paper', pid=paper.id) }}" style="margin:0"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="green">চূড়ান্ত প্রশ্নপত্রে সব প্রশ্ন নিন</button></form>{% endif %}
+    </div>
+    {% if paper.status == 'sent' %}<form method="post" action="{{ url_for('papers.return_paper', pid=paper.id) }}" class="actions"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input name="comment" placeholder="ফেরত পাঠাতে চাইলে কারণ লিখুন" style="flex:1;min-width:200px" maxlength="1000"><button class="small">↩ ফেরত</button></form>{% endif %}
+  </div>
+  {% endif %}
+  <div class="pb-tabs"><button type="button" data-tab="bank">Question Bank</button><button type="button" data-tab="sheet">প্রশ্নপত্র</button><button type="button" data-tab="ai">AI সহকারী</button></div>
+
+  <div class="pb-grid {{ '' if (editable or not reviewing) else 'one' }}">
+    {% if editable or not reviewing %}
+    <aside class="pane pane-bank">
+      {% if paper.is_final and teacher_papers %}<div class="actions" style="margin:0 0 6px"><button type="button" class="small green" data-lp="bank">Question Bank</button>
+        <button type="button" class="small" data-lp="papers">শিক্ষকদের পেপার ({{ teacher_papers|length }})</button></div>
+      <div id="lp-papers" style="display:none">
+        <div class="muted">শিক্ষকদের পাঠানো প্রশ্ন — টেনে এনে বা ＋ যোগ চেপে নিন</div>
+        {% for tp in teacher_papers %}<h4 style="margin:10px 0 2px">{{ tp.created_by_name }} <span class="muted">({{ tp.items|length }}টি)</span></h4>
+          {% for it in tp.items %}<div class="bq" draggable="true" data-iid="{{ it.id }}"><div><span class="badge">{{ qtypes[it.qtype] }}</span> <span class="muted">{{ '%g'|format(it.marks) }} নম্বর</span></div>
+            <div class="bq-text">{{ it.content[:120] }}{{ '…' if it.content|length > 120 }}</div>
+            <button type="button" class="small green" data-additem="{{ it.id }}">＋ যোগ</button></div>{% endfor %}
+        {% endfor %}
+      </div>{% endif %}
+      <div id="lp-bank">
+      <h3>Question Bank</h3>
+      <div class="muted">সকল শিক্ষকের প্রশ্ন — টেনে এনে পেজে ছাড়ুন (ফোনে ＋ যোগ চাপুন)</div>
+      {% if paper.is_final and editable %}<button type="button" class="small green" id="add-selected" style="margin-top:6px">⭐ নির্বাচিত সব যোগ করুন</button>{% endif %}
+      <input type="search" id="bank-q" placeholder="খুঁজুন (প্রশ্ন বা শিক্ষক)" style="margin:8px 0 4px">
+      <select id="bank-type"><option value="">সব ধরন</option>{% for k in section_order %}<option value="{{ k }}">{{ qtypes[k] }}</option>{% endfor %}</select>
+      {% for r in bank %}
+      <div class="bq" draggable="{{ 'true' if editable else 'false' }}" data-qid="{{ r.q.id }}" data-type="{{ r.q.qtype }}" data-text="{{ (r.q.content ~ ' ' ~ r.q.teacher_name ~ ' ' ~ r.q.teacher_code)|lower }}">
+        <div><span class="badge">{{ qtypes[r.q.qtype] }}</span> <span class="muted">{{ '%g'|format(r.q.marks) }} নম্বর</span>
+          {% if r.status %}<span class="badge b-{{ r.status }}">{{ statuses[r.status] }}</span>{% endif %}</div>
+        <div class="bq-text">{{ r.q.content[:140] }}{{ '…' if r.q.content|length > 140 }}</div>
+        <div class="muted">✍ {{ r.q.teacher_name }} ({{ r.q.teacher_code }})</div>
+        {% if editable %}<button type="button" class="small green" data-add="{{ r.q.id }}" {{ 'disabled' if r.used }}>{{ '✓ আছে' if r.used else '＋ যোগ' }}</button>{% endif %}
+      </div>
+      {% else %}<p class="muted">এই বিষয়ে এখনো কোনো প্রশ্ন নেই।</p>{% endfor %}
+      </div>
+    </aside>
+    {% endif %}
+
+    <section class="pane pane-sheet">
+      {% if editable %}
+      <details class="noprint" style="margin-bottom:10px"><summary style="cursor:pointer"><strong>⚙ পেজের তথ্য</strong> (প্রতিষ্ঠান, পরীক্ষার নাম, পূর্ণমান, সময়, নির্দেশনা)</summary>
+        <label>প্রতিষ্ঠানের নাম</label><input id="h-school" value="{{ paper.school_name }}">
+        <label>পরীক্ষার নাম</label><input id="h-title" value="{{ paper.title }}">
+        <label>পূর্ণমান (ফাঁকা রাখলে সব প্রশ্নের নম্বর যোগ হবে)</label><input id="h-marks" value="{{ '%g'|format(paper.full_marks) if paper.full_marks else '' }}" inputmode="decimal">
+        <label>সময় (যেমন: ২ ঘণ্টা)</label><input id="h-duration" value="{{ paper.duration }}">
+        <label>প্রশ্নের বিবরণ / নির্দেশনা</label><textarea id="h-inst" rows="3">{{ paper.instructions }}</textarea>
+        <p><button type="button" class="small green" id="hdr-save">পেজে বসান</button></p>
+      </details>
+      <div class="actions noprint"><button type="button" class="btn light" id="new-custom">＋ নিজে প্রশ্ন লিখুন</button></div>
+      {% elif not reviewing %}<div class="flash">এই প্রশ্নপত্র এখন বদলানো যায় না।</div>{% endif %}
+      <div id="sheet">{% include "papers/_sheet.html" %}</div>
+    </section>
+
+    {% if editable %}
+    <aside class="pane pane-ai">
+      <h3>AI Model</h3>
+      <div class="ai-name">✨ এডুকেয়ার AI Assistant</div>
+      {% if can_ai and editable %}
+      <div class="muted">প্রশ্নের বানান ঠিক করা, প্রশ্ন বানানো বা বদলানো — সবকিছুতে সাহায্য করবে।</div>
+      <div class="ai-out" id="ai-out">এখানে উত্তর দেখাবে…</div>
+      <div id="ai-actions" class="noprint" style="display:none">
+        <div class="actions"><select id="ai-type" style="width:auto">{% for k in section_order %}<option value="{{ k }}">{{ qtypes[k] }}</option>{% endfor %}</select>
+          <input id="ai-marks" value="1" style="width:70px" inputmode="decimal" aria-label="নম্বর">
+          <button type="button" class="small green" id="ai-add">পেজে নতুন প্রশ্ন হিসেবে যোগ</button></div>
+      </div>
+      <div class="chips">
+        <button type="button" data-chip="নিচের প্রশ্নের বানান ও ভাষা ঠিক করে দাও:&#10;&#10;">বানান ঠিক করো</button>
+        <button type="button" data-chip="নিচের প্রশ্নটি শিক্ষার্থীদের জন্য আরও সহজ করে লেখো:&#10;&#10;">সহজ করো</button>
+        <button type="button" data-chip="নিচের প্রশ্নের মতো আরও ৩টি নতুন প্রশ্ন বানাও:&#10;&#10;">একই রকম প্রশ্ন</button>
+        <button type="button" data-chip="একটি সৃজনশীল প্রশ্ন বানাও (উদ্দীপকসহ ক, খ, গ, ঘ অংশ)। বিষয়: {{ paper.subject.name }}, শ্রেণি: {{ paper.exam.class_name }}, অধ্যায়: ">সৃজনশীল বানাও</button>
+      </div>
+      <textarea id="ai-in" rows="4" placeholder="Ask Me"></textarea>
+      <p><button type="button" id="ai-send" style="width:100%">Ask Me</button></p>
+      <p class="muted">⚠ AI ভুল করতে পারে, তাই উত্তর মিলিয়ে নিন। AI নিজে প্রশ্নভান্ডার বা প্রশ্নপত্র বদলায় না। শিক্ষার্থীর ব্যক্তিগত তথ্য লিখবেন না (বিনামূল্যের সেবায় Google লেখা ব্যবহার করতে পারে)।</p>
+      {% else %}<p class="muted">AI সহকারী ব্যবহারের অনুমতি নেই।</p>{% endif %}
+    </aside>
+    {% endif %}
+  </div>
+
+  {% if editable %}
+  <div id="ed-overlay" class="overlay"><div class="ed-box">
+    <h3 id="ed-title" style="margin-top:0">প্রশ্ন সম্পাদনা</h3>
+    <p class="muted">এটি শুধু এই প্রশ্নপত্রের কপি। প্রশ্নভান্ডারের আসল প্রশ্ন বদলায় না।</p>
+    {% include "_symbol_toolbar.html" %}
+    <label>ধরন</label><select id="ed-qtype">{% for k in section_order %}<option value="{{ k }}">{{ qtypes[k] }}</option>{% endfor %}</select>
+    <label>উদ্দীপক (সৃজনশীলে বক্সে আসবে; না লিখলে বক্স আসবে না)</label><textarea id="ed-stimulus" rows="3" data-math></textarea>
+    <label>প্রশ্ন</label><textarea id="ed-content" rows="4" data-math></textarea>
+    <div id="ed-opts"><label>অপশন (বহুনির্বাচনি)</label>
+      {% for lab in 'ABCD' %}<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><strong>{{ {'A':'ক','B':'খ','C':'গ','D':'ঘ'}[lab] }}</strong><input id="ed-opt{{ lab }}" data-math></div>{% endfor %}
+    </div>
+    <label>উত্তর (পেজে ছাপা হয় না)</label><textarea id="ed-answer" rows="2" data-math></textarea>
+    <label>নম্বর</label><input id="ed-marks" inputmode="decimal">
+    <div class="actions"><button type="button" class="green" id="ed-save">সংরক্ষণ</button><button type="button" class="btn light" id="ed-cancel">বাতিল</button></div>
+  </div></div>
+  {% endif %}
+  <div id="pb-toast"></div>
+</div>
+{% endblock %}

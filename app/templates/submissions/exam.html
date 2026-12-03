@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ exam.name }}</h2>
+  <p class="muted">শ্রেণি {{ exam.class_name }} · {{ mediums[exam.medium] }} · সময়সীমা: {{ exam.deadline|dhaka if exam.deadline else 'নেই' }}</p>
+  {% if closed_reason %}<div class="flash">{{ closed_reason }}</div>{% endif %}
+  {% if exam.instructions %}<p style="white-space:pre-wrap">{{ exam.instructions }}</p>{% endif %}
+  <div class="actions">
+    {% if not closed_reason %}<a class="btn" href="{{ url_for('submissions.new_question', exam_id=exam.id) }}">+ নতুন প্রশ্ন লিখুন</a>{% endif %}
+    {% if not closed_reason %}<a class="btn" href="{{ url_for('ocr.bulk', exam_id=exam.id) }}">＋ একসঙ্গে অনেক প্রশ্ন</a>
+    <a class="btn" href="{{ url_for('ocr.upload', exam_id=exam.id) }}">📷 ছবি থেকে প্রশ্ন</a>{% endif %}
+    <a class="btn light" href="{{ url_for('submissions.draft_docx', exam_id=exam.id) }}">⬇ Word Draft ডাউনলোড</a>
+    <a class="btn light" href="{{ url_for('exams.index') }}">← পরীক্ষার তালিকা</a>
+  </div>
+</div>
+
+{% if candidates and not closed_reason %}
+<div class="card">
+  <h3 style="margin-top:0">প্রশ্নভান্ডার থেকে আপনার আগের প্রশ্ন যোগ করুন</h3>
+  <form method="post" action="{{ url_for('submissions.add_existing', exam_id=exam.id) }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <select name="question_id" style="flex:1;min-width:220px">
+      {% for q in candidates %}<option value="{{ q.id }}">#{{ q.id }} · {{ q.content[:60] }}</option>{% endfor %}
+    </select>
+    <button type="submit">যোগ করুন</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="actions" style="justify-content:space-between;margin-top:0">
+    <h3 style="margin:0">আমার প্রশ্ন ({{ subs|length }}টি · মোট {{ '%g'|format(total_marks) }} নম্বর)</h3>
+    {% if subs and not closed_reason %}
+    <form class="inline" method="post" action="{{ url_for('submissions.submit_all', exam_id=exam.id) }}" onsubmit="return confirm('সব খসড়া প্রশ্ন জমা দেবেন?')">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="green">সব খসড়া জমা দিন</button></form>
+    {% endif %}
+  </div>
+  {% if not subs %}<p class="muted">এখনো কোনো প্রশ্ন যোগ করা হয়নি।</p>{% else %}
+  <div class="table-wrap"><table class="stack">
+    <tr><th>#</th><th>প্রশ্ন</th><th>বিষয়</th><th>ধরন / নম্বর</th><th>অবস্থা</th><th></th></tr>
+    {% for s in subs %}
+    <tr>
+      <td data-label="#">{{ loop.index }}</td>
+      <td><a href="{{ url_for('questions.view', qid=s.question.id) }}">{{ s.question.content[:90] }}{{ '…' if s.question.content|length > 90 }}</a>
+        {% for c in s.comments %}<div class="muted">💬 {{ c.author_name }}: {{ c.body }}</div>{% endfor %}</td>
+      <td data-label="বিষয়">{{ s.question.subject.label }}</td>
+      <td data-label="ধরন / নম্বর">{{ qtypes[s.question.qtype] }} · {{ '%g'|format(s.question.marks) }}</td>
+      <td data-label="অবস্থা"><span class="badge b-{{ s.status }}">{{ statuses[s.status] }}</span>
+        {% if s.revision_requested %}<br><span class="muted">সংশোধনের অনুরোধ পাঠানো হয়েছে</span>{% endif %}</td>
+      <td>
+        {% if s.status in editable %}
+          <a class="btn small" style="padding:6px 12px;min-height:34px" href="{{ url_for('questions.edit', qid=s.question.id) }}">Edit</a>
+          {% if not closed_reason %}
+          <form class="inline" method="post" action="{{ url_for('submissions.submit', sid=s.id) }}">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="small green">জমা দিন</button></form>{% endif %}
+          <form class="inline" method="post" action="{{ url_for('submissions.remove', sid=s.id) }}" onsubmit="return confirm('তালিকা থেকে সরাবেন? (প্রশ্নভান্ডারে প্রশ্নটি থাকবে)')">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="small red">সরান</button></form>
+        {% elif s.status in ('submitted', 'under_review') and not s.revision_requested %}
+          <details><summary class="muted" style="cursor:pointer">সংশোধনের অনুরোধ</summary>
+            <form method="post" action="{{ url_for('submissions.revision', sid=s.id) }}">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <textarea name="note" rows="2" maxlength="1000" placeholder="কী সংশোধন চান?" required></textarea>
+              <button class="small">পাঠান</button></form></details>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% endif %}
+  <p class="muted">জমা দেওয়ার পর প্রশ্ন বদলানো যায় না। বদলাতে চাইলে "সংশোধনের অনুরোধ" পাঠান, Operator ফেরত দিলে আবার Edit ও জমা দিতে পারবেন।</p>
+</div>
+{% endblock %}

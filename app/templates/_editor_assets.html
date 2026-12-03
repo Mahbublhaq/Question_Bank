@@ -1,0 +1,14 @@
+{% include "_katex.html" %}
+<script defer src="https://cdn.jsdelivr.net/npm/mathlive@0.111.4/mathlive.min.js"></script>
+<style>
+  :root { --keyboard-zindex: 3000; }
+  .symbar { position: sticky; top: 62px; z-index: 5; background: #fff; border: 1px solid #cfd8e6; border-radius: 12px; padding: 10px; margin: 12px 0; box-shadow: 0 2px 8px rgba(20,48,79,.08); }
+  .symbar-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .symbar-head select { width: auto; flex: 1; min-width: 150px; padding: 7px 10px; font-size: 15px; }
+  .symbar-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 128px; overflow-y: auto; }
+  .symbtn { background: #eef3fb; color: #14304f; border: 1px solid #cfd8e6; border-radius: 8px; padding: 6px 10px; font-size: 15px; min-height: 36px; cursor: pointer; }
+  .symbtn:hover { background: #dde8f8; filter: none; }
+  #mf-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 100; align-items: flex-start; justify-content: center; padding: 10vh 12px 0; }
+  #mf-box { background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 640px; }
+  #mf-field { display: block; width: 100%; font-size: 26px; padding: 8px 10px; border: 1px solid #c5ccd6; border-radius: 8px; }
+</style>

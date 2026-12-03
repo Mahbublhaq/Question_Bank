@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Curriculum</h2>
+  <form method="get" class="filters">
+    <div><label>Class</label><select name="class"><option value="">সব</option>
+      {% for c in classes %}<option value="{{ c }}" {{ 'selected' if c == sel_class }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label>Medium</label><select name="medium"><option value="">সব</option>
+      {% for k, v in mediums.items() %}<option value="{{ k }}" {{ 'selected' if k == sel_medium }}>{{ v }}</option>{% endfor %}</select></div>
+    <button type="submit">Filter</button>
+  </form>
+  {% if can(g.user.role, 'curriculum.manage') %}
+  <p class="actions"><a class="btn" href="{{ url_for('curriculum.import_view') }}">Import (CSV/Excel)</a>
+     <a class="btn" href="{{ url_for('curriculum.export_csv') }}">Export CSV</a>
+     <a class="btn green" href="{{ url_for('curriculum.subject_new') }}">+ নতুন বিষয় (হাতে)</a></p>
+  {% endif %}
+</div>
+{% if not subjects %}<div class="card">কোনো বিষয় নেই।{% if can(g.user.role, 'curriculum.manage') %} Import পাতা থেকে CSV/Excel দিন।{% endif %}</div>{% endif %}
+{% for s in subjects %}
+<div class="card">
+  <details>
+    <summary><strong>{{ s.label }}</strong>{% if s.version %} (সংস্করণ {{ s.version }}){% endif %} — {{ s.chapters|length }}টি অধ্যায়</summary>
+    <ol style="margin-top:10px">
+      {% for c in s.chapters %}
+      <li>{{ c.name }}{% if c.topics %}<ul>{% for t in c.topics %}<li>{{ t.name }}</li>{% endfor %}</ul>{% endif %}</li>
+      {% endfor %}
+    </ol>
+    {% if can(g.user.role, 'curriculum.manage') %}
+    <a class="btn small" style="padding:6px 12px;min-height:34px;font-size:13px" href="{{ url_for('curriculum.subject_edit', subject_id=s.id) }}">✎ সম্পাদনা</a>
+    <form class="inline" method="post" action="{{ url_for('curriculum.subject_delete', subject_id=s.id) }}" onsubmit="return confirm('এই বিষয় ও এর সব অধ্যায় মুছবেন?')">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="small">বিষয় মুছুন</button></form>
+    {% endif %}
+  </details>
+</div>
+{% endfor %}
+{% endblock %}

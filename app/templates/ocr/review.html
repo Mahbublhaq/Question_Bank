@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block head %}{% include "_editor_assets.html" %}{% endblock %}
+{% macro card(it, n, qtypes, difficulties, labels) %}
+  <div class="card qcard">
+    <label style="margin-top:0"><input type="checkbox" name="q{{ it.i }}_include" value="1" {{ 'checked' if it.include }}> প্রশ্ন {{ n }} — সংরক্ষণ করব</label>
+    <textarea name="q{{ it.i }}_content" rows="4" data-math>{{ it.content }}</textarea>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+      <div><label>ধরন</label><select name="q{{ it.i }}_qtype" class="qt">{% for k, v in qtypes.items() %}<option value="{{ k }}" {{ 'selected' if it.qtype == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div><label>কাঠিন্য</label><select name="q{{ it.i }}_difficulty">{% for k, v in difficulties.items() %}<option value="{{ k }}" {{ 'selected' if it.difficulty == k }}>{{ v }}</option>{% endfor %}</select></div>
+      <div><label>নম্বর</label><input name="q{{ it.i }}_marks" value="{{ it.marks }}" inputmode="decimal"></div>
+    </div>
+    <div class="mcq" style="display:none">
+      <label>অপশন (সঠিকটির পাশে টিক দিন)</label>
+      {% for lab in labels %}
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+        <input type="radio" name="q{{ it.i }}_correct" value="{{ lab }}" {{ 'checked' if it.correct == lab }}>
+        <strong>{{ lab }}</strong><input data-math name="q{{ it.i }}_opt_{{ lab }}" value="{{ it.options[lab] }}">
+      </div>{% endfor %}
+    </div>
+    <label>উত্তর (থাকলে)</label>
+    <textarea name="q{{ it.i }}_answer" rows="2" data-math>{{ it.answer }}</textarea>
+  </div>
+{% endmacro %}
+{% block content %}
+<form method="post" action="{{ url_for('ocr.save') }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  {% if exam %}<input type="hidden" name="exam_id" value="{{ exam.id }}">{% endif %}
+  <input type="hidden" name="count" id="count" value="{{ items|length }}">
+  <div class="card">
+    {% if bulk %}
+    <h2>একসঙ্গে অনেক প্রশ্ন যোগ</h2>
+    <p class="muted">যতগুলো ইচ্ছা প্রশ্ন লিখুন। দরকার হলে নিচের "+ আরও একটি প্রশ্ন" চাপুন। ফাঁকা কার্ড নিজে বাদ যাবে।{% if exam %} সংরক্ষিত প্রশ্ন "{{ exam.name }}" পরীক্ষার খসড়ায় যোগ হবে।{% endif %}</p>
+    {% else %}
+    <h2>{{ items|length }}টি প্রশ্ন পাওয়া গেছে</h2>
+    <p class="muted">⚠ AI ভুল করতে পারে, বিশেষ করে বাংলা বানান, গণিতের চিহ্ন ও সূত্রে। প্রতিটি প্রশ্ন মিলিয়ে দেখুন। <code>[?]</code> মানে ছবির ওই অংশ পড়া যায়নি।
+       যে প্রশ্ন লাগবে না তার টিক তুলে দিন।{% if exam %} সংরক্ষিত প্রশ্ন "{{ exam.name }}" পরীক্ষার খসড়ায় যোগ হবে।{% endif %}</p>
+    {% endif %}
+    {% for e in errors %}<div class="flash">{{ e }}</div>{% endfor %}
+    <label>বিষয় (সব প্রশ্নের জন্য)</label>
+    <select name="subject_id" id="subj" required>
+      {% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if f.get('subject_id') == s.id|string }}>{{ s.label }}</option>{% endfor %}
+    </select>
+    <label>অধ্যায় (ঐচ্ছিক)</label>
+    <select name="chapter_id" id="chap"><option value="">— নেই —</option>
+      {% for c in chapters %}<option value="{{ c.id }}" data-subject="{{ c.subject_id }}" {{ 'selected' if f.get('chapter_id') == c.id|string }}>{{ c.number or '' }} {{ c.name }}</option>{% endfor %}
+    </select>
+    <label>Topic (ঐচ্ছিক)</label>
+    <select name="topic_id" id="topic"><option value="">— নেই —</option>
+      {% for t in topics %}<option value="{{ t.id }}" data-chapter="{{ t.chapter_id }}" {{ 'selected' if f.get('topic_id') == t.id|string }}>{{ t.name }}</option>{% endfor %}
+    </select>
+    <label>ডিফল্ট নম্বর (যে প্রশ্নে নম্বর ফাঁকা সেখানে বসবে)</label>
+    <input name="default_marks" value="{{ f.get('default_marks', '') }}" inputmode="decimal">
+    {% if not subjects %}<p class="error">কোনো বিষয় নেই। Admin আপনাকে এখনো কোনো বিষয় দেননি (অথবা Curriculum যোগ করা হয়নি)। Admin-কে বলুন।</p>{% endif %}
+  </div>
+
+  {% include "_symbol_toolbar.html" %}
+
+  <div id="cards">
+  {% for it in items %}{{ card(it, it.i + 1, qtypes, difficulties, labels) }}{% endfor %}
+  </div>
+  <template id="card-tpl">{{ card({'i': '__I__', 'include': True, 'content': '', 'qtype': 'short', 'difficulty': 'medium', 'marks': '', 'options': {'A': '', 'B': '', 'C': '', 'D': ''}, 'correct': '', 'answer': ''}, '__N__', qtypes, difficulties, labels) }}</template>
+
+  <div class="card actions">
+    <button type="button" id="add-card" class="btn light">+ আরও একটি প্রশ্ন</button>
+    <button type="submit" class="green">নির্বাচিত প্রশ্ন সংরক্ষণ করুন{% if exam %} (খসড়া হিসেবে){% endif %}</button>
+    {% if not bulk %}<a href="{{ url_for('ocr.upload', exam_id=exam.id) if exam else url_for('ocr.upload') }}">← আবার ছবি দিন</a>{% endif %}
+  </div>
+</form>
+<script>
+  const subj = document.getElementById('subj'), chap = document.getElementById('chap'), topic = document.getElementById('topic');
+  function filt(sel, attr, val) {
+    for (const o of sel.options) { if (!o.value) continue; const show = o.dataset[attr] === val; o.hidden = !show; o.disabled = !show; }
+    const cur = sel.options[sel.selectedIndex]; if (cur && cur.value && cur.disabled) sel.value = '';
+  }
+  function refresh() {
+    filt(chap, 'subject', subj.value); filt(topic, 'chapter', chap.value);
+    document.querySelectorAll('.qt').forEach(function (q) { q.closest('.qcard').querySelector('.mcq').style.display = q.value === 'mcq' ? 'block' : 'none'; });
+  }
+  subj.onchange = chap.onchange = refresh;
+  document.addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('qt')) { refresh(); } });
+  document.getElementById('add-card').addEventListener('click', function () {
+    var count = document.getElementById('count'), i = parseInt(count.value, 10);
+    if (i >= 100) { alert('একবারে সর্বোচ্চ ১০০টি প্রশ্ন।'); return; }
+    var box = document.getElementById('cards');
+    box.insertAdjacentHTML('beforeend', document.getElementById('card-tpl').innerHTML.replace(/__I__/g, i).replace(/__N__/g, i + 1));
+    count.value = i + 1;
+    if (window.QMath && QMath.attach) { QMath.attach(box.lastElementChild); }
+    refresh();
+    box.lastElementChild.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  refresh();
+</script>
+{% endblock %}

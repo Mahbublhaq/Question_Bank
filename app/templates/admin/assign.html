@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>{{ target.full_name }} ({{ target.user_code }}) — {{ ROLE_LABELS[target.role] }}</h2>
+  {% if target.role == 'teacher' %}
+    <p class="muted">শিক্ষক শুধু এই বিষয়গুলোর প্রশ্ন প্রশ্নভান্ডারে যোগ করতে পারবেন।</p>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <input type="search" id="subj-filter" placeholder="বিষয় খুঁজুন (যেমন: গণিত বা 8)" style="margin-bottom:8px">
+      <div style="max-height:55vh;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px">
+        {% for s in subjects %}
+        <label class="subj-row" style="font-weight:400;margin:4px 0"><input type="checkbox" name="subject_ids" value="{{ s.id }}" {{ 'checked' if s.id in chosen }}> {{ s.label }}</label>
+        {% else %}<p class="muted">কোনো বিষয় নেই। আগে Curriculum-এ বিষয় যোগ করুন।</p>{% endfor %}
+      </div>
+      <p><button type="submit">সংরক্ষণ</button> <a href="{{ url_for('admin.users') }}">ফিরে যান</a></p>
+    </form>
+    <script>
+      document.getElementById('subj-filter').addEventListener('input', function (e) {
+        var q = e.target.value.toLowerCase();
+        document.querySelectorAll('.subj-row').forEach(function (r) { r.style.display = r.textContent.toLowerCase().indexOf(q) === -1 ? 'none' : ''; });
+      });
+    </script>
+  {% else %}
+    <p class="muted">Operator শুধু এই শ্রেণিগুলোর পরীক্ষা ও চূড়ান্ত প্রশ্নপত্র সামলাবেন।</p>
+    <form method="post">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label>শ্রেণি (যেমন: <code>1-6</code> অথবা <code>KG, 1-3, 8</code>)</label>
+      <input name="classes" value="{{ classes_text }}" placeholder="1-6">
+      <p><button type="submit">সংরক্ষণ</button> <a href="{{ url_for('admin.users') }}">ফিরে যান</a></p>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+<div class="a4">
+  <div class="ph">
+    <div class="ph-school">{{ v.school_name }}</div>
+    <div class="ph-title">{{ v.title }}</div>
+    <div class="ph-row"><span>শ্রেণি: {{ v.class_label }}</span><span>পূর্ণমান: {{ v.full_marks }}</span></div>
+    <div class="ph-row"><span>বিষয়: {{ v.subject }}</span><span>সময়: {{ v.duration or '—' }}</span></div>
+    {% if v.instructions %}<div class="ph-inst">{{ v.instructions }}</div>{% endif %}
+  </div>
+  {% if not v.sections %}<div class="a4-empty noprint">বাঁ পাশের Question Bank থেকে প্রশ্ন টেনে এনে এখানে ছাড়ুন, অথবা "＋ যোগ" চাপুন।</div>{% endif %}
+  {% for s in v.sections %}
+  <div class="psec" data-section="{{ s.key }}">
+    <div class="psec-h"><strong>{{ s.no }} {{ s.title }}</strong><span>{{ s.formula }}</span></div>
+    {% for row in s.rows %}{% set it = row.item %}
+    <div class="pitem" {% if editable %}draggable="true"{% endif %} data-id="{{ it.id }}" data-json='{{ row.json|tojson }}'>
+      {% if it.stimulus %}<div class="stim math-render">{{ it.stimulus }}</div>{% endif %}
+      <div class="pline"><span class="num">{{ row.label }}</span><div class="pq math-render">{{ it.content }}</div><span class="pmarks">[{{ it.marks|bn }}]</span></div>
+      {% if row.options %}<div class="opts math-render">{% for o in row.options %}<span>{{ o.label }}) {{ o.text }}</span>{% endfor %}</div>{% endif %}
+      {% if editable %}<div class="pctl noprint">
+        <button type="button" class="small" data-act="edit" title="সম্পাদনা">✎</button>
+        <button type="button" class="small" data-act="up" title="উপরে">↑</button>
+        <button type="button" class="small" data-act="down" title="নিচে">↓</button>
+        <button type="button" class="small" data-act="ai" title="AI দিয়ে ঠিক করুন">✨</button>
+        <button type="button" class="small red" data-act="del" title="সরান">🗑</button>
+        <span class="muted">✍ {{ it.source_teacher_name or 'হাতে লেখা / AI' }}</span>
+      </div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📄 প্রশ্নপত্র সেট — {{ exam.name }}</h2>
+  <p class="muted">শ্রেণি {{ exam.class_name }} · {{ mediums[exam.medium] }}</p>
+  <p>{% if final %}কোন বিষয়ের <strong>চূড়ান্ত প্রশ্নপত্র</strong> বানাবেন বা সম্পাদনা করবেন?{% else %}কোন বিষয়ের <strong>নিজের খসড়া প্রশ্নপত্র</strong> বানাবেন? (এটি শুধু আপনি দেখতে পাবেন)।{% endif %}</p>
+  {% for s in subjects %}
+  <form method="post" action="{{ url_for('papers.open_paper') }}" class="actions" style="border-top:1px solid var(--line);padding-top:8px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="exam_id" value="{{ exam.id }}"><input type="hidden" name="subject_id" value="{{ s.id }}">
+    <span style="flex:1;min-width:200px"><strong>{{ s.name }}</strong> <span class="muted">{{ s.group_name }}</span></span>
+    <button class="green">খুলুন</button>
+  </form>
+  {% else %}<p class="muted">খোলার মতো কোনো বিষয় নেই।{% if not final %} Admin আপনাকে এই শ্রেণির কোনো বিষয় দেননি।{% endif %}</p>{% endfor %}
+  <p><a href="{{ url_for('exams.index') }}">← পরীক্ষার তালিকা</a></p>
+</div>
+{% endblock %}

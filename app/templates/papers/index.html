@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>📄 {{ 'চূড়ান্ত প্রশ্নপত্র' if final else 'আমার প্রশ্নপত্র' }}</h2>
+  <p class="muted">{% if final %}যে বিষয়ের চূড়ান্ত প্রশ্নপত্র বানাবেন সেটির পাশে "খুলুন" চাপুন। শিক্ষকদের পাঠানো প্রশ্নপত্র <a href="{{ url_for('review.papers') }}">এখানে</a> দেখুন।
+    {% else %}যে বিষয়ের প্রশ্নপত্র বানাবেন সেটির পাশে "খুলুন" চাপুন। আপনি যা করবেন নিজে নিজে খসড়া হিসেবে সংরক্ষিত হয়। শেষ হলে পাতার উপরের "অপারেটরের কাছে পাঠান" বোতাম চাপবেন।{% endif %}</p>
+  {% if why %}<div class="flash">{{ why }}</div>{% endif %}
+</div>
+{% for exam, rows in groups %}
+<div class="card">
+  <h3 style="margin-top:0">{{ exam.name }} <span class="muted">— শ্রেণি {{ exam.class_name }} · {{ mediums[exam.medium] }}</span></h3>
+  {% for s, p in rows %}
+  <form method="post" action="{{ url_for('papers.open_paper') }}" class="actions" style="border-top:1px solid var(--line);padding-top:8px">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="exam_id" value="{{ exam.id }}"><input type="hidden" name="subject_id" value="{{ s.id }}">
+    <span style="flex:1;min-width:180px"><strong>{{ s.name }}</strong> <span class="muted">{{ s.group_name }}</span></span>
+    {% if p %}<span class="badge b-{{ 'submitted' if p.status == 'sent' else ('selected' if p.status == 'used' else ('returned' if p.status == 'returned' else 'draft')) }}">{{ paper_status[p.status] }}</span>{% endif %}
+    <button class="green">{{ 'চালিয়ে যান' if p else 'প্রশ্নপত্র বানান' }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>ব্যবহারকারী ({{ users|length }})</h2>
+  {% if can(g.user.role, 'users.manage') %}<p><a class="btn" href="{{ url_for('admin.user_new') }}">+ নতুন ব্যবহারকারী</a></p>{% endif %}
+  <div class="table-wrap">
+  <table class="stack">
+    <tr><th>ID</th><th>নাম</th><th>Role</th><th>অবস্থা</th><th>সর্বশেষ Login</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td data-label="ID">{{ u.user_code }}</td><td data-label="নাম">{{ u.full_name }}</td><td data-label="Role">{{ labels[u.role] }}</td>
+      <td data-label="অবস্থা" class="{{ 'up' if u.is_active else 'down' }}">{{ 'চালু' if u.is_active else 'বন্ধ' }}</td>
+      <td data-label="সর্বশেষ Login">{{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else '-' }}</td>
+      <td>
+        {% if can(g.user.role, 'users.manage') and u.id != g.user.id %}
+        {% if u.role in ('teacher', 'operator') %}<a class="btn small" style="padding:6px 12px;min-height:34px;font-size:13px" href="{{ url_for('admin.assign', user_id=u.id) }}">{{ 'বিষয়' if u.role == 'teacher' else 'শ্রেণি' }} দিন</a>{% endif %}
+        <form class="inline" method="post" action="{{ url_for('admin.user_toggle', user_id=u.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="small">{{ 'বন্ধ করুন' if u.is_active else 'চালু করুন' }}</button></form>
+        <form class="inline" method="post" action="{{ url_for('admin.user_reset_password', user_id=u.id) }}">
+          <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+          <button class="small">Password Reset</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endblock %}

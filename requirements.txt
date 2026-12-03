@@ -1,0 +1,8 @@
+Flask>=3.0.3
+SQLAlchemy>=2.0.43
+psycopg2-binary>=2.9.11
+python-dotenv>=1.0.1
+openpyxl>=3.1.5
+python-docx>=1.1.2
+psutil>=5.9.8
+pytest>=8.3.3

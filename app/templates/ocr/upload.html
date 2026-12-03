@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:640px">
+  <h2>📷 ছবি থেকে প্রশ্ন যোগ করুন</h2>
+  {% if exam %}<p class="muted">পরীক্ষা: <strong>{{ exam.name }}</strong> — প্রশ্নগুলো খসড়া হিসেবে যোগ হবে।</p>{% endif %}
+  {% if not configured %}
+    <div class="flash">ছবি থেকে প্রশ্ন বের করার সুবিধা এখনো চালু করা হয়নি। Admin-কে বলুন নিচের ধাপ করতে:
+      <ol><li>aistudio.google.com/apikey থেকে বিনামূল্যের API key নিন।</li>
+          <li><code>.env</code> ফাইলে <code>GEMINI_API_KEY=আপনার_key</code> বসান।</li>
+          <li>সার্ভার বন্ধ করে আবার চালান।</li></ol></div>
+  {% else %}
+  <ol>
+    <li>প্রশ্নের ছবি তুলুন বা গ্যালারি থেকে নিন (পরিষ্কার আলোতে, পুরো পাতা দেখা যায় এমনভাবে)। PDF-ও দেওয়া যায়।</li>
+    <li>"প্রশ্ন বের করুন" চাপুন (১০-৪০ সেকেন্ড লাগে)।</li>
+    <li>পাওয়া সব প্রশ্ন দেখে ভুল ঠিক করুন, তারপর সংরক্ষণ করুন। <strong>আপনি নিশ্চিত না করা পর্যন্ত কিছুই সংরক্ষিত হয় না।</strong></li>
+  </ol>
+  <form method="post" enctype="multipart/form-data" id="ocr-form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% if exam %}<input type="hidden" name="exam_id" value="{{ exam.id }}">{% endif %}
+    <label>ছবি বা PDF (সর্বোচ্চ {{ max_files }}টি, প্রতিটি {{ max_mb }} MB পর্যন্ত)</label>
+    <input type="file" name="files" id="ocr-files" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required>
+    <p class="muted" id="ocr-note"></p>
+    <p><button type="submit" id="ocr-btn">প্রশ্ন বের করুন</button>
+       <a href="{{ url_for('submissions.mine', exam_id=exam.id) if exam else url_for('questions.index') }}">বাতিল</a></p>
+  </form>
+  <p class="muted">⚠ গোপনীয়তা: ছবিটি Google-এর AI সার্ভারে পাঠানো হয়। বিনামূল্যের সেবায় Google পাঠানো লেখা তাদের পণ্য উন্নয়নে ব্যবহার করতে পারে।
+    তাই এমন ছবি দেবেন না যাতে শিক্ষার্থীর নাম, রোল বা ব্যক্তিগত তথ্য আছে, এবং যে প্রশ্ন এখনই গোপন রাখা দরকার তা সতর্ক হয়ে দিন।</p>
+  {% endif %}
+</div>
+{% if configured %}
+<script>
+  /* Shrinks big phone photos in the browser before upload (faster, fits the size limit). */
+  (function () {
+    var form = document.getElementById('ocr-form'), input = document.getElementById('ocr-files'),
+        btn = document.getElementById('ocr-btn'), note = document.getElementById('ocr-note');
+    function shrink(file) {
+      return new Promise(function (resolve) {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024) { return resolve(file); }
+        var img = new Image(), url = URL.createObjectURL(file);
+        img.onload = function () {
+          var max = 2400, k = Math.min(1, max / Math.max(img.width, img.height));
+          var c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (b) {
+            URL.revokeObjectURL(url);
+            resolve(b && b.size < file.size ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file);
+          }, 'image/jpeg', 0.88);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+        img.src = url;
+      });
+    }
+    var done = false;
+    form.addEventListener('submit', function (ev) {
+      btn.disabled = true; btn.textContent = 'প্রক্রিয়া চলছে… অনুগ্রহ করে অপেক্ষা করুন';
+      if (done || !window.DataTransfer) { return; }
+      ev.preventDefault();
+      Promise.all(Array.prototype.map.call(input.files, shrink)).then(function (files) {
+        try { var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; } catch (e) { /* send originals */ }
+        done = true; form.submit();
+      });
+    });
+    input.addEventListener('change', function () { note.textContent = input.files.length + 'টি ফাইল বেছেছেন।'; });
+  })();
+</script>
+{% endif %}
+{% endblock %}

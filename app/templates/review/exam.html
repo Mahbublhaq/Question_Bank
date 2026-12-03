@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block head %}{% include "_katex.html" %}
+<style>
+  .rgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; align-items: start; }
+  .rcard { margin: 0; border-top: 4px solid #cfd8e6; } .rcard.sel { border-top-color: var(--ok); background: #f6fcf8; }
+  .rcard.rej { border-top-color: var(--bad); opacity: .85; } .rcard.dup { outline: 2px solid #f0b429; }
+  .tabs a { display: inline-block; padding: 7px 12px; border-radius: 8px; background: #e8eef7; color: var(--navy); text-decoration: none; margin: 0 6px 6px 0; }
+  .tabs a.on { background: var(--navy); color: #fff; }
+</style>{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ exam.name }} — যাচাই ও তুলনা</h2>
+  <p class="muted">শ্রেণি {{ exam.class_name }} · {{ mediums[exam.medium] }}</p>
+  <div class="tabs">{% for s in subjects %}<a class="{{ 'on' if subject and s.id == subject.id }}" href="{{ url_for('review.exam_view', exam_id=exam.id, subject_id=s.id) }}">{{ s.name }} ({{ counts.get(s.id, 0) }})</a>{% else %}<span class="muted">এই শ্রেণির কোনো বিষয় নেই।</span>{% endfor %}</div>
+  {% if subject %}<p><strong>{{ subject.label }}</strong> — নির্বাচিত: <strong>{{ selected_n }}টি</strong>, মোট নম্বর: <strong>{{ '%g'|format(selected_marks) }}</strong></p>
+  <div class="actions"><a class="btn green" href="{{ url_for('papers.choose', exam_id=exam.id) }}">📄 চূড়ান্ত প্রশ্নপত্র</a> <a class="btn light" href="{{ url_for('exams.index') }}">← পরীক্ষার তালিকা</a></div>{% endif %}
+</div>
+{% if subject and not groups %}<div class="card muted">এই বিষয়ে এখনো কেউ প্রশ্ন জমা দেননি।</div>{% endif %}
+{% for chapter, rows in groups %}
+<div class="card"><h3 style="margin-top:0">{{ chapter }} <span class="muted">({{ rows|length }}টি)</span></h3>
+  <div class="rgrid">
+  {% for s, it in rows %}
+  <div class="card rcard {{ 'sel' if s.status == 'selected' }} {{ 'rej' if s.status == 'rejected' }} {{ 'dup' if dups.get(s.id) }}" id="s{{ s.id }}">
+    <div class="actions" style="justify-content:space-between;margin:0 0 6px">
+      <strong>#{{ order[s.id] }} · {{ s.teacher_name }} <span class="muted">({{ s.teacher_code }})</span></strong>
+      <span class="badge b-{{ s.status }}">{{ statuses[s.status] }}</span>
+    </div>
+    <div class="muted">{{ qtypes[it.qtype] }} · {{ difficulties[it.difficulty] }} · {{ '%g'|format(it.marks) }} নম্বর</div>
+    {% if dups.get(s.id) %}<div class="flash" style="background:#fff6dd;border-left-color:#f0b429;margin:8px 0">⚠ একই রকম প্রশ্ন:
+      {% for other, ratio in dups[s.id] %}#{{ order[other] }} ({{ (ratio * 100)|round|int }}% মিল){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+    {% if s.revision_requested %}<div class="flash" style="margin:8px 0">✋ শিক্ষক সংশোধনের অনুরোধ করেছেন।</div>{% endif %}
+    <div class="math-render" style="white-space:pre-wrap;margin:8px 0">{{ it.content }}</div>
+    {% if it.options %}<ul style="list-style:none;padding:0;margin:0 0 8px">{% for o in it.options %}<li class="math-render">{{ o.label }}. {{ o.text }}{% if o.is_correct %} <span class="ok">✓</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if it.answer %}<details><summary class="muted" style="cursor:pointer">উত্তর দেখুন</summary><div class="math-render" style="white-space:pre-wrap">{{ it.answer }}</div></details>{% endif %}
+    {% for c in s.comments %}<div class="muted">💬 {{ c.author_name }}: {{ c.body }}</div>{% endfor %}
+    <form method="post" action="{{ url_for('review.decide', sid=s.id) }}" style="margin-top:8px">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <textarea name="comment" rows="2" maxlength="1000" placeholder="মন্তব্য (ফেরত পাঠালে অবশ্যই লিখুন)"></textarea>
+      <div class="actions">
+        {% if s.status != 'selected' %}<button class="small green" name="action" value="select">✓ নির্বাচন</button>{% endif %}
+        {% if s.status != 'rejected' %}<button class="small red" name="action" value="reject">✗ বাদ</button>{% endif %}
+        {% if s.status != 'returned' %}<button class="small" name="action" value="return">↩ ফেরত</button>{% endif %}
+        {% if s.status == 'submitted' %}<button class="small" name="action" value="review">যাচাই চলছে</button>{% endif %}
+        {% if s.status in ('selected', 'rejected', 'under_review') %}<button class="small" name="action" value="reset">আগের অবস্থায়</button>{% endif %}
+      </div>
+    </form>
+  </div>
+  {% endfor %}
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

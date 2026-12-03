@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>প্রশ্নভান্ডার ({{ total }}টি)</h2>
+  {% if can(g.user.role, 'questions.create') %}<p class="actions"><a class="btn" href="{{ url_for('questions.new') }}">+ নতুন প্রশ্ন</a> <a class="btn light" href="{{ url_for('ocr.bulk') }}">＋ একসঙ্গে অনেক প্রশ্ন</a> <a class="btn light" href="{{ url_for('ocr.upload') }}">📷 ছবি থেকে প্রশ্ন</a></p>{% endif %}
+  <form method="get" class="filters">
+    <div><label>খুঁজুন</label><input name="q" value="{{ a.get('q','') }}" placeholder="প্রশ্ন বা শিক্ষকের নাম"></div>
+    <div><label>Class</label><select name="class"><option value="">সব</option>{% for c in classes %}<option value="{{ c }}" {{ 'selected' if a.get('class') == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label>Medium</label><select name="medium"><option value="">সব</option>{% for k, v in mediums.items() %}<option value="{{ k }}" {{ 'selected' if a.get('medium') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>বিষয়</label><select name="subject_id"><option value="">সব</option>{% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if a.get('subject_id') == s.id|string }}>{{ s.label }}</option>{% endfor %}</select></div>
+    <div><label>ধরন</label><select name="qtype"><option value="">সব</option>{% for k, v in qtypes.items() %}<option value="{{ k }}" {{ 'selected' if a.get('qtype') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>কাঠিন্য</label><select name="difficulty"><option value="">সব</option>{% for k, v in difficulties.items() %}<option value="{{ k }}" {{ 'selected' if a.get('difficulty') == k }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label><input type="checkbox" name="mine" value="1" {{ 'checked' if a.get('mine') == '1' }}> শুধু আমার প্রশ্ন</label></div>
+    <button type="submit">Filter</button>
+  </form>
+</div>
+<div class="card">
+  {% if not items %}<p>কোনো প্রশ্ন পাওয়া যায়নি।</p>{% else %}
+  <div class="table-wrap"><table class="stack">
+    <tr><th>#</th><th>প্রশ্ন</th><th>বিষয়</th><th>ধরন</th><th>নম্বর</th><th>শিক্ষক</th><th></th></tr>
+    {% for q in items %}
+    <tr>
+      <td data-label="#">{{ q.id }}</td>
+      <td><a href="{{ url_for('questions.view', qid=q.id) }}">{{ q.content[:90] }}{{ '…' if q.content|length > 90 }}</a></td>
+      <td data-label="বিষয়">{{ q.subject.label }}</td>
+      <td data-label="ধরন">{{ qtypes[q.qtype] }} · {{ difficulties[q.difficulty] }}</td>
+      <td data-label="নম্বর">{{ '%g'|format(q.marks) }}</td>
+      <td data-label="শিক্ষক">{{ q.teacher_name }} ({{ q.teacher_code }})</td>
+      <td>{% if can_edit(g.user, q) %}<a href="{{ url_for('questions.edit', qid=q.id) }}">Edit</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <div class="actions">
+    {% if page > 1 %}<a class="btn" href="{{ url_for('questions.index', page=page-1, **base_args) }}">← আগের</a>{% endif %}
+    <span>পাতা {{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a class="btn" href="{{ url_for('questions.index', page=page+1, **base_args) }}">পরের →</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

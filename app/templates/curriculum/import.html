@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Curriculum Import</h2>
+  <p>CSV (UTF-8) বা Excel (.xlsx) ফাইল দিন। প্রথম লাইনে এই column-গুলো থাকবে:</p>
+  <p><code>{{ columns|join(', ') }}</code></p>
+  <p>বাধ্যতামূলক: class, medium, subject, chapter। class = KG বা 1-12, medium = bn বা en। বাকিগুলো ফাঁকা রাখা যায়।
+     একই ফাইল আবার দিলে ডুপ্লিকেট হবে না। কোনো লাইনে ভুল থাকলে কিছুই import হবে না।</p>
+  <p><a href="{{ url_for('curriculum.sample_csv') }}">নমুনা ফাইল নামান</a> (নমুনার নামগুলো আসল নয়, বদলে দিন)।
+     আসল NCTB অধ্যায়ের নাম অফিসিয়াল বই বা NCTB সূত্র থেকে যাচাই করে বসান।</p>
+  <form method="post" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>ফাইল</label><input type="file" name="file" accept=".csv,.xlsx" required>
+    <label>Curriculum সংস্করণ (ঐচ্ছিক, যেমন 2024)</label><input name="version" maxlength="20">
+    <p><button type="submit">Import করুন</button></p>
+  </form>
+</div>
+{% if result %}
+<div class="card">
+  {% if result.error_count %}
+    <h3 class="error">{{ result.error_count }}টি ভুল পাওয়া গেছে, কিছুই import হয়নি</h3>
+    <ul>{% for e in result.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% else %}
+    <h3 class="ok">সফল</h3>
+    <p>নতুন বিষয়: {{ result.subjects }}, নতুন অধ্যায়: {{ result.chapters }}, নতুন Topic: {{ result.topics }}</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

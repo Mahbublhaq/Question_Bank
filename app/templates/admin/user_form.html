@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:460px">
+  <h2>নতুন ব্যবহারকারী</h2>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>Login ID</label><input name="user_code" required>
+    <label>পূর্ণ নাম</label><input name="full_name" required>
+    <label>Role</label>
+    <select name="role">{% for r in roles %}<option value="{{ r }}" {{ 'selected' if r == 'teacher' }}>{{ labels[r] }}</option>{% endfor %}</select>
+    <p><button type="submit">তৈরি করুন</button></p>
+  </form>
+</div>
+{% endblock %}

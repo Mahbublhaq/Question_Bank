@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:560px">
+  <h2>নতুন পরীক্ষা</h2>
+  <p class="muted">শিক্ষকরা এই পরীক্ষার জন্য প্রশ্ন জমা দেবেন।</p>
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>পরীক্ষার নাম (যেমন: অর্ধবার্ষিক পরীক্ষা ২০২৬)</label><input name="name" value="{{ f.get('name','') }}" maxlength="150" required>
+    <label>শ্রেণি</label>
+    <select name="class_name">{% for c in classes %}<option value="{{ c }}" {{ 'selected' if f.get('class_name') == c }}>{{ c }}</option>{% endfor %}</select>
+    <label>Medium</label>
+    <select name="medium">{% for k, v in mediums.items() %}<option value="{{ k }}" {{ 'selected' if f.get('medium') == k }}>{{ v }}</option>{% endfor %}</select>
+    <label>জমার শেষ সময় (বাংলাদেশ সময়, ঐচ্ছিক)</label><input type="datetime-local" name="deadline" value="{{ f.get('deadline','') }}">
+    <label>নির্দেশনা (ঐচ্ছিক)</label><textarea name="instructions" rows="3">{{ f.get('instructions','') }}</textarea>
+    <p><button type="submit">তৈরি করুন</button> <a href="{{ url_for('exams.index') }}">বাতিল</a></p>
+  </form>
+</div>
+{% endblock %}

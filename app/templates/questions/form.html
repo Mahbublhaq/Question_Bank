@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block head %}{% include "_editor_assets.html" %}{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>{{ 'প্রশ্ন সম্পাদনা' if question else 'নতুন প্রশ্ন' }}</h2>
+  {% if exam %}<p class="muted">পরীক্ষা: <strong>{{ exam.name }}</strong> (শ্রেণি {{ exam.class_name }}) — প্রশ্নটি খসড়া হিসেবে যোগ হবে।</p>{% endif %}
+  {% if question and question.teacher_id != g.user.id %}<p class="error">আপনি Admin ক্ষমতায় অন্যের প্রশ্ন বদলাচ্ছেন। কাজটি Audit Log-এ থাকবে।</p>{% endif %}
+  {% for e in errors %}<div class="flash">{{ e }}</div>{% endfor %}
+  {% if not subjects %}<p class="error">কোনো বিষয় নেই। Admin আপনাকে এখনো কোনো বিষয় দেননি (অথবা Curriculum যোগ করা হয়নি)। Admin-কে বলুন।</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label>বিষয়</label>
+    <select name="subject_id" id="subj" required>
+      {% for s in subjects %}<option value="{{ s.id }}" {{ 'selected' if f.get('subject_id') == s.id|string }}>{{ s.label }}</option>{% endfor %}
+    </select>
+    <label>অধ্যায় (ঐচ্ছিক)</label>
+    <select name="chapter_id" id="chap"><option value="">— নেই —</option>
+      {% for c in chapters %}<option value="{{ c.id }}" data-subject="{{ c.subject_id }}" {{ 'selected' if f.get('chapter_id') == c.id|string }}>{{ c.number or '' }} {{ c.name }}</option>{% endfor %}
+    </select>
+    <label>Topic (ঐচ্ছিক)</label>
+    <select name="topic_id" id="topic"><option value="">— নেই —</option>
+      {% for t in topics %}<option value="{{ t.id }}" data-chapter="{{ t.chapter_id }}" {{ 'selected' if f.get('topic_id') == t.id|string }}>{{ t.name }}</option>{% endfor %}
+    </select>
+    <label>প্রশ্নের ধরন</label>
+    <select name="qtype" id="qtype">{% for k, v in qtypes.items() %}<option value="{{ k }}" {{ 'selected' if f.get('qtype') == k }}>{{ v }}</option>{% endfor %}</select>
+    <label>কাঠিন্য</label>
+    <select name="difficulty">{% for k, v in difficulties.items() %}<option value="{{ k }}" {{ 'selected' if f.get('difficulty') == k }}>{{ v }}</option>{% endfor %}</select>
+    <label>নম্বর</label><input name="marks" value="{{ f.get('marks', '') }}" required>
+    {% include "_symbol_toolbar.html" %}
+    <label>প্রশ্ন</label>
+    <textarea name="content" rows="5" data-math required>{{ f.get('content', '') }}</textarea>
+    <div id="mcqbox" style="display:none">
+      <label>অপশন (সঠিকটির পাশে টিক দিন)</label>
+      {% for lab in labels %}
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+        <input type="radio" name="correct" value="{{ lab }}" {{ 'checked' if f.get('correct') == lab }}>
+        <strong>{{ lab }}</strong><input data-math name="opt_{{ lab }}" value="{{ f.get('opt_' ~ lab, '') }}">
+      </div>{% endfor %}
+    </div>
+    <label>উত্তর</label>
+    <textarea name="answer" rows="3" data-math>{{ f.get('answer', '') }}</textarea>
+    <label>ব্যাখ্যা (ঐচ্ছিক)</label>
+    <textarea name="explanation" rows="3" data-math>{{ f.get('explanation', '') }}</textarea>
+    <p><button type="submit">সংরক্ষণ</button> <a href="{{ url_for('submissions.mine', exam_id=exam.id) if exam else url_for('questions.index') }}">বাতিল</a></p>
+  </form>
+</div>
+<script>
+  const subj = document.getElementById('subj'), chap = document.getElementById('chap'),
+        topic = document.getElementById('topic'), qtype = document.getElementById('qtype');
+  function filt(sel, attr, val) {
+    for (const o of sel.options) {
+      if (!o.value) continue;
+      const show = o.dataset[attr] === val;
+      o.hidden = !show; o.disabled = !show;
+    }
+    const cur = sel.options[sel.selectedIndex];
+    if (cur && cur.value && cur.disabled) sel.value = '';
+  }
+  function refresh() {
+    filt(chap, 'subject', subj.value);
+    filt(topic, 'chapter', chap.value);
+    document.getElementById('mcqbox').style.display = qtype.value === 'mcq' ? 'block' : 'none';
+  }
+  subj.onchange = chap.onchange = qtype.onchange = refresh;
+  refresh();
+</script>
+{% endblock %}

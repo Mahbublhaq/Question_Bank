@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block head %}{% if live %}<script defer src="{{ url_for('static', filename='js/dash.js') }}?v=1"></script>{% endif %}{% endblock %}
+{% macro lvl(p) %}{{ '#94a3b8' if p is none else ('#10b981' if p < 60 else ('#f59e0b' if p < 85 else '#e11d48')) }}{% endmacro %}
+{% block content %}
+<div class="hero">
+  <h2>স্বাগতম, {{ g.user.full_name }} 👋</h2>
+  <p>{{ role_label }}{% if live %} · সব তথ্য প্রতি ১০ সেকেন্ডে নিজে নিজে নতুন হয়{% endif %}</p>
+  <div class="chips">
+    {% if config.IDLE_TIMEOUT_SECONDS %}<span class="chip">🔐 নিরাপত্তার জন্য {{ config.IDLE_TIMEOUT_SECONDS|bn }} সেকেন্ড কোনো কাজ না করলে নিজে logout হবে</span>{% endif %}
+    {% if live %}<span class="chip">🕒 <span id="live-time" data-k="time">{{ live.time }}</span></span>{% endif %}
+  </div>
+</div>
+{% if no_subjects %}<div class="flash">⚠ Admin আপনাকে এখনো কোনো বিষয় দেননি, তাই প্রশ্ন বা প্রশ্নপত্র বানাতে পারবেন না। Admin-কে বলুন (ব্যবহারকারী → আপনার নামের পাশে "বিষয় দিন")।</div>{% endif %}
+{% if no_classes %}<div class="flash">⚠ Admin আপনাকে এখনো কোনো শ্রেণি দেননি। Admin-কে বলুন (ব্যবহারকারী → আপনার নামের পাশে "শ্রেণি দিন")।</div>{% endif %}
+
+{% if live %}
+<div id="live">
+  <div class="stats">
+    <div class="stat" style="--c:#10b981"><div class="lbl"><span class="pulse"></span>এখন সক্রিয়</div>
+      <div class="num" data-k="active_now">{{ live.active_now|length|bn }}</div>
+      <div class="sub">গত ১৫ মিনিটে: <b data-k="active_recent">{{ live.active_recent|bn }}</b> জন</div></div>
+    <div class="stat" style="--c:#6366f1"><div class="lbl">সার্ভারের CPU</div>
+      <div class="ring-row"><div class="ring" data-ring="cpu" style="--p:{{ live.server.cpu or 0 }};--c:{{ lvl(live.server.cpu) }}"><b>{{ ((live.server.cpu|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
+        <div class="sub" data-k="cores">{{ (live.server.cores|bn ~ ' কোর') if live.server.available else 'psutil ইনস্টল নেই' }}</div></div></div>
+    <div class="stat" style="--c:#db2777"><div class="lbl">মেমোরি (RAM)</div>
+      <div class="ring-row"><div class="ring" data-ring="ram" style="--p:{{ live.server.ram or 0 }};--c:{{ lvl(live.server.ram) }}"><b>{{ ((live.server.ram|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
+        <div class="sub" data-k="ramtxt">{{ (live.server.ram_used_mb|bn ~ ' / ' ~ live.server.ram_total_mb|bn ~ ' MB') if live.server.available else '—' }}</div></div></div>
+    <div class="stat" style="--c:#0284c7"><div class="lbl">পুরো স্কুল</div>
+      <div class="sub" style="margin-top:6px">👥 ব্যবহারকারী: <b data-k="c_users">{{ live.counts.users|bn }}</b></div>
+      <div class="sub">❓ প্রশ্ন: <b data-k="c_questions">{{ live.counts.questions|bn }}</b></div>
+      <div class="sub">📝 পরীক্ষা: <b data-k="c_exams">{{ live.counts.exams|bn }}</b></div>
+      <div class="sub">📥 পাঠানো প্রশ্নপত্র: <b data-k="c_papers_sent">{{ live.counts.papers_sent|bn }}</b></div></div>
+  </div>
+
+  <div class="dbgrid">
+    {% for db in live.databases %}
+    <div class="card" data-db="{{ db.key }}" style="margin:0">
+      <h3 style="margin-top:0"><span class="dot {{ '' if db.status == 'up' else 'down' }}"></span>{{ db.label }}</h3>
+      <div class="bar {{ '' if db.percent is none else ('bad' if db.percent >= 85 else ('warn' if db.percent >= 60 else '')) }}"><i style="width:{{ db.percent or 0 }}%"></i></div>
+      <div class="actions" style="justify-content:space-between;margin:2px 0 6px"><span class="muted" data-f="pct">{{ (db.percent|bn ~ '% ব্যবহৃত') if db.percent is not none else '—' }}</span>
+        <strong style="color:#059669" data-f="free">{{ ('বাকি ' ~ db.free_mb|bn ~ ' MB') if db.free_mb is not none else '—' }}</strong></div>
+      <div class="muted">ব্যবহৃত: <span data-f="used">{{ (db.used_mb|bn ~ ' / ' ~ db.limit_mb|bn ~ ' MB') if db.used_mb is not none else '—' }}</span>
+        · সাড়া: <span data-f="lat">{{ (db.latency_ms|bn ~ ' ms') if db.latency_ms is not none else '—' }}</span>
+        · সংযোগ: <span data-f="conn">{{ db.connections|bn if db.connections is not none else '—' }}</span></div>
+      {% if db.status != 'up' %}<div class="flash" style="margin:8px 0 0">ডাটাবেস সাড়া দিচ্ছে না ({{ db.error }})।</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="margin:-4px 4px 14px">ℹ CPU ও RAM এই অ্যাপ যে কম্পিউটারে চলছে তার হিসাব। Neon ডাটাবেসের নিজের compute ব্যবহার শুধু Neon-এর ওয়েবসাইটে দেখা যায়। জায়গার হিসাব মিথ্যা নয়, ডাটাবেস থেকেই নেওয়া।</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:14px">
+    <div class="card" style="margin:0"><h3 style="margin-top:0">🟢 এখন যাঁরা ব্যবহার করছেন</h3>
+      <div class="people" id="people">{% for u in live.active_now %}<div class="person"><span class="av">{{ u.name[:1]|upper }}</span><div><b>{{ u.name }} ({{ u.code }})</b><small>{{ u.role }} · {{ u.ago|bn }} সেকেন্ড আগে · {{ u.path }}</small></div></div>{% else %}এই মুহূর্তে কেউ সক্রিয় নন।{% endfor %}</div></div>
+    <div class="card" style="margin:0"><h3 style="margin-top:0">📈 গত ৭ দিন</h3>
+      <div class="legend"><i style="background:#4f46e5"></i>কাজ<i style="background:#db2777"></i>সফল লগইন</div>
+      <div class="chart">{% for d in live.week %}<div class="col" title="কাজ: {{ d.actions }}, লগইন: {{ d.logins }}"><div class="pair"><i class="a" style="height:{{ d.a_pct }}%"></i><i class="l" style="height:{{ d.l_pct }}%"></i></div><span>{{ d.label }}</span></div>{% endfor %}</div></div>
+  </div>
+</div>
+{% endif %}
+
+{% if checklist %}
+<div class="card">
+  <h3 style="margin-top:0">🧭 শুরু করার ধাপ (Admin)</h3>
+  {% for c in checklist %}<p style="margin:6px 0">{{ '✅' if c.done else '⬜' }} <a href="{{ url_for(c.endpoint) }}">{{ c.text }}</a></p>{% endfor %}
+</div>
+{% endif %}
+
+<div class="grid">
+  {% if can(g.user.role, 'papers.draft') or can(g.user.role, 'papers.build') %}
+  <a class="tile t-green" href="{{ url_for('papers.index') }}"><span class="ico">📄</span><span><b>প্রশ্নপত্র বানান</b><span class="t">{% if can(g.user.role, 'papers.build') %}চূড়ান্ত প্রশ্নপত্র তৈরি ও সম্পাদনা{% else %}টেনে এনে প্রশ্নপত্র সাজান, খসড়া নামান, অপারেটরের কাছে পাঠান{% endif %}</span></span></a>
+  {% endif %}
+  {% if can(g.user.role, 'submissions.review') %}
+  <a class="tile t-pink" href="{{ url_for('review.papers') }}"><span class="ico">📥</span><span><b>শিক্ষকদের পাঠানো প্রশ্নপত্র</b><span class="t">আপনার শ্রেণির প্রশ্নপত্র দেখুন, ফেরত দিন বা চূড়ান্ত প্রশ্নপত্রে নিন</span></span></a>
+  {% endif %}
+  <a class="tile t-violet" href="{{ url_for('exams.index') }}"><span class="ico">📝</span><span><b>পরীক্ষা</b><span class="t">{% if can(g.user.role, 'questions.create') %}একটি একটি প্রশ্ন জমা দিন ও Word Draft নামান{% else %}পরীক্ষার তালিকা{% endif %}</span></span></a>
+  {% if can(g.user.role, 'questions.view') %}<a class="tile t-teal" href="{{ url_for('questions.index') }}"><span class="ico">❓</span><span><b>প্রশ্নভান্ডার</b><span class="t">সব প্রশ্ন খুঁজুন ও দেখুন</span></span></a>{% endif %}
+  <a class="tile t-orange" href="{{ url_for('curriculum.index') }}"><span class="ico">📖</span><span><b>Curriculum</b><span class="t">শ্রেণি, বিষয় ও অধ্যায়</span></span></a>
+  {% if can(g.user.role, 'users.view') %}<a class="tile t-sky" href="{{ url_for('admin.users') }}"><span class="ico">👥</span><span><b>ব্যবহারকারী</b><span class="t">অ্যাকাউন্ট, বিষয় ও শ্রেণি দেওয়া</span></span></a>{% endif %}
+  {% if can(g.user.role, 'audit.view') %}<a class="tile" href="{{ url_for('admin.audit_view') }}"><span class="ico">🧾</span><span><b>Audit Log</b><span class="t">কে কখন কী করেছেন{% if can(g.user.role, 'audit.delete') %} · মোছার ব্যবস্থা{% endif %}</span></span></a>{% endif %}
+</div>
+{% endblock %}

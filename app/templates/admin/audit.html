@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+{% set can_delete = can(g.user.role, 'audit.delete') %}
+<div class="card">
+  <h2>🧾 {{ 'লগইন ইতিহাস' if kind == 'logins' else 'Audit Log' }}</h2>
+  <div class="tabs">
+    <a class="{{ 'on' if kind == 'audit' }}" href="{{ url_for('admin.audit_view', kind='audit') }}">কাজের লগ ({{ totals.audit|bn }})</a>
+    <a class="{{ 'on' if kind == 'logins' }}" href="{{ url_for('admin.audit_view', kind='logins') }}">লগইন ইতিহাস ({{ totals.logins|bn }})</a>
+  </div>
+  <form method="get" class="actions"><input type="hidden" name="kind" value="{{ kind }}">
+    <input name="q" value="{{ q }}" placeholder="{{ 'ID বা IP দিয়ে খুঁজুন' if kind == 'logins' else 'কাজ, ব্যবহারকারী বা ধরন দিয়ে খুঁজুন' }}" style="flex:1;min-width:200px">
+    <button>🔍 খুঁজুন</button></form>
+  <p class="muted">{{ total|bn }}টি সারি পাওয়া গেছে · পাতা {{ page|bn }}/{{ pages|bn }}</p>
+</div>
+
+<form method="post" action="{{ url_for('admin.audit_clear') }}">
+<div class="card">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="mode" value="selected">
+  <div class="table-wrap"><table class="stack">
+    {% if kind == 'audit' %}
+    <tr>{% if can_delete %}<th></th>{% endif %}<th>সময়</th><th>কে</th><th>কাজ</th><th>Target</th><th>বিবরণ</th><th>IP</th></tr>
+    {% for r in rows %}<tr>{% if can_delete %}<td><input type="checkbox" name="ids" value="{{ r.id }}" aria-label="বাছুন"></td>{% endif %}
+      <td data-label="সময়">{{ r.created_at|dhaka('%Y-%m-%d %H:%M:%S') }}</td><td data-label="কে">{{ r.actor_code or '-' }}</td>
+      <td data-label="কাজ"><span class="ac ac-{{ r.action.split('.')[0] }}">{{ r.action }}</span></td>
+      <td data-label="Target">{{ r.target_type or '' }} {{ r.target_id or '' }}</td><td data-label="বিবরণ">{{ r.details or '' }}</td><td data-label="IP">{{ r.ip or '-' }}</td></tr>
+    {% else %}<tr><td colspan="7" class="muted">কিছু পাওয়া যায়নি।</td></tr>{% endfor %}
+    {% else %}
+    <tr>{% if can_delete %}<th></th>{% endif %}<th>সময়</th><th>ID</th><th>ফলাফল</th><th>IP</th><th>ডিভাইস</th></tr>
+    {% for r in rows %}<tr>{% if can_delete %}<td><input type="checkbox" name="ids" value="{{ r.id }}" aria-label="বাছুন"></td>{% endif %}
+      <td data-label="সময়">{{ r.created_at|dhaka('%Y-%m-%d %H:%M:%S') }}</td><td data-label="ID">{{ r.user_code }}</td>
+      <td data-label="ফলাফল"><span class="badge {{ 'b-selected' if r.success else 'b-rejected' }}">{{ 'সফল' if r.success else 'ব্যর্থ' }}</span></td>
+      <td data-label="IP">{{ r.ip or '-' }}</td><td data-label="ডিভাইস">{{ (r.user_agent or '')[:60] }}</td></tr>
+    {% else %}<tr><td colspan="6" class="muted">কিছু পাওয়া যায়নি।</td></tr>{% endfor %}
+    {% endif %}
+  </table></div>
+  <div class="pager">
+    {% if page > 1 %}<a class="btn light" href="{{ url_for('admin.audit_view', kind=kind, q=q, page=page - 1) }}">← আগের</a>{% endif %}
+    {% if page < pages %}<a class="btn light" href="{{ url_for('admin.audit_view', kind=kind, q=q, page=page + 1) }}">পরের →</a>{% endif %}
+    {% if can_delete and rows %}<button class="small red" onclick="return confirm('বাছা সারিগুলো মুছবেন? আর ফেরত আনা যাবে না।')">🗑 বাছা সারি মুছুন</button>{% endif %}
+  </div>
+</div>
+</form>
+
+{% if can_delete %}
+<div class="card danger">
+  <h3 style="margin-top:0">🗑 লগ মোছার ব্যবস্থা (শুধু Super Admin)</h3>
+  <p class="muted">মোছা লগ আর ফেরত আনা যায় না। তবে "কে কখন কী মুছলেন" সেটা নতুন Audit Log-এ লেখা থাকবে। এটি এখন <strong>{{ 'লগইন ইতিহাস' if kind == 'logins' else 'কাজের লগ' }}</strong>-এর জন্য।</p>
+  <form method="post" action="{{ url_for('admin.audit_clear') }}" class="actions" onsubmit="return confirm('পুরোনো লগ মুছবেন? আর ফেরত আনা যাবে না।')">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="mode" value="older">
+    <span>এর চেয়ে পুরোনো:</span><input name="days" value="30" inputmode="numeric" style="width:90px" aria-label="দিন"><span>দিনের লগ</span>
+    <button class="small red">পুরোনো লগ মুছুন</button>
+  </form>
+  <form method="post" action="{{ url_for('admin.audit_clear') }}" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="mode" value="all">
+    <input name="confirm" placeholder="সব মুছতে বড় হাতে DELETE লিখুন" style="flex:1;min-width:220px" autocomplete="off">
+    <button class="small red">সব লগ মুছুন</button>
+  </form>
+</div>
+{% elif can(g.user.role, 'audit.view') %}<p class="muted">ℹ লগ মোছার ক্ষমতা শুধু Super Admin-এর।</p>{% endif %}
+{% endblock %}

@@ -20,10 +20,10 @@
       <div class="num" data-k="active_now">{{ live.active_now|length|bn }}</div>
       <div class="sub">গত ১৫ মিনিটে: <b data-k="active_recent">{{ live.active_recent|bn }}</b> জন</div></div>
     <div class="stat" style="--c:#6366f1"><div class="lbl">সার্ভারের CPU</div>
-      <div class="ring-row"><div class="ring" data-ring="cpu" style="--p:{{ live.server.cpu or 0 }};--c:{{ lvl(live.server.cpu) }}"><b>{{ ((live.server.cpu|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
+      <div class="ring-row"><div class="ring" data-ring="cpu"><b>{{ ((live.server.cpu|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
         <div class="sub" data-k="cores">{{ (live.server.cores|bn ~ ' কোর') if live.server.available else 'psutil ইনস্টল নেই' }}</div></div></div>
     <div class="stat" style="--c:#db2777"><div class="lbl">মেমোরি (RAM)</div>
-      <div class="ring-row"><div class="ring" data-ring="ram" style="--p:{{ live.server.ram or 0 }};--c:{{ lvl(live.server.ram) }}"><b>{{ ((live.server.ram|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
+      <div class="ring-row"><div class="ring" data-ring="ram"><b>{{ ((live.server.ram|round|int)|bn ~ '%') if live.server.available else '—' }}</b></div>
         <div class="sub" data-k="ramtxt">{{ (live.server.ram_used_mb|bn ~ ' / ' ~ live.server.ram_total_mb|bn ~ ' MB') if live.server.available else '—' }}</div></div></div>
     <div class="stat" style="--c:#0284c7"><div class="lbl">পুরো স্কুল</div>
       <div class="sub" style="margin-top:6px">👥 ব্যবহারকারী: <b data-k="c_users">{{ live.counts.users|bn }}</b></div>

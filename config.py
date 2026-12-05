@@ -5,14 +5,17 @@ load_dotenv()
 
 
 def _normalize_url(url):
-    """Make any pasted Neon/Vercel database URL work with the installed psycopg2 driver."""
+    """Make any pasted Neon/Vercel database URL use the psycopg2 driver this project installs.
+
+    SQLAlchemy 2.1+ picks psycopg (v3) for a plain postgresql:// URL, which is not installed,
+    so the driver is named explicitly here.
+    """
     if not url:
         return url
     url = url.strip().strip('"').strip("'").strip()
-    if url.startswith("postgres://"):
-        url = "postgresql://" + url[len("postgres://"):]
-    if url.startswith("postgresql+psycopg://"):          # psycopg 3 name; this project uses psycopg2
-        url = "postgresql://" + url[len("postgresql+psycopg://"):]
+    for prefix in ("postgres://", "postgresql://", "postgresql+psycopg://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
     return url
 
 

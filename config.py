@@ -5,9 +5,14 @@ load_dotenv()
 
 
 def _normalize_url(url):
-    """Neon gives postgresql:// ; some tools give postgres://. Normalize it."""
-    if url and url.startswith("postgres://"):
-        return url.replace("postgres://", "postgresql://", 1)
+    """Make any pasted Neon/Vercel database URL work with the installed psycopg2 driver."""
+    if not url:
+        return url
+    url = url.strip().strip('"').strip("'").strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    if url.startswith("postgresql+psycopg://"):          # psycopg 3 name; this project uses psycopg2
+        url = "postgresql://" + url[len("postgresql+psycopg://"):]
     return url
 
 
